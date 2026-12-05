@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vibe - バイブアプリ</title>
+<meta name="description" content="リズム・強さ・鋭さを調整できるバイブアプリ（PWA）">
+<meta name="theme-color" content="#7c3aed">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Vibe">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>body{font-family:system-ui,sans-serif;max-width:640px;margin:0 auto;padding:20px;background:#111827;color:#f9fafb}h1{font-size:28px}button{padding:10px 14px;border-radius:10px;border:1px solid #6b7280;background:#1f2937;color:#fff;cursor:pointer}button.active{background:#7c3aed;border-color:#a78bfa}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.big{width:100%;padding:18px;font-size:20px;background:#7c3aed;border:none}.card{background:#1f2937;border-radius:14px;padding:16px;margin:14px 0}label{display:block;margin:10px 0 4px}input[type=range]{width:100%}select{width:100%;padding:10px;border-radius:8px}.note{font-size:13px;color:#d1d5db;line-height:1.7}.pulse{width:90px;height:90px;border-radius:50%;background:#7c3aed;margin:10px auto;transition:transform .08s}.on{transform:scale(1.25);background:#a855f7}</style>
+</head>
+<body>
+<h1>Vibe</h1>
+<p>バイブアプリ — リズムと強さをその場で切り替えられます。</p>
+<div class="card" style="text-align:center"><div class="pulse" id="pulse"></div><p id="status">停止中</p><button class="big" id="startBtn">スタート</button> <button class="big" id="stopBtn" style="background:#374151;margin-top:8px">ストップ</button></div>
+<div class="card"><h2>リズム（9種）</h2><div class="grid" id="rhythms"></div><p>現在のリズム: <b id="rhythmName">連続</b></p></div>
+<div class="card"><h2>強さ Lv1〜Lv10</h2><input type="range" id="levelRange" min="1" max="10" step="1" value="5"><p>強さ: <b id="levelLabel">Lv5</b></p><div class="grid" id="levels"></div><p class="note">リズムを変えても強さは保持され、強さを変えてもリズムは保持されます。再生中でも両方その場で切り替え可能です。</p></div>
+<div class="card"><h2>鋭さ・速さ・タップ感</h2><label>鋭さ <span id="sharpVal">5</span></label><input type="range" id="sharp" min="1" max="10" value="5"><label>全体の速さ <span id="speedVal">1.0倍</span></label><input type="range" id="speed" min="5" max="20" value="10"><label>タップ感</label><select id="tap"><option value="none">なし</option><option value="light">軽い</option><option value="firm" selected>しっかり</option><option value="double">2連ノック</option><option value="triple">3連ノック</option></select><label>タップ速さ <span id="tapSpeedVal">1.0倍</span></label><input type="range" id="tapSpeed" min="5" max="20" value="10"></div>
+<div class="card"><h2>タイマー</h2><select id="timer"><option value="0">タイマーなし</option><option value="60">1分</option><option value="300">5分</option><option value="600">10分</option><option value="1800">30分</option></select><p>残り時間: <b id="remain">--:--</b></p><label><input type="checkbox" id="wake"> 画面スリープ防止（Wake Lock・対応時のみ）</label><p class="note" id="wakeNote"></p></div>
+<div class="card"><h2>仕組みと注意</h2><p class="note">振動は navigator.vibrate を使います。強さと鋭さは、振動ON時間とOFF時間の割合で再現します。強さが上がるほどON時間が長く・OFF時間が短くなり、鋭さが高いほど1回の振動が短くキレのあるものになります。iPhone SafariはWeb振動非対応のため、iPhoneでは演出のみになります。Android Chromeなどでお試しください。</p><h3>ホーム画面に追加（PWA）</h3><p class="note">Android Chrome: メニュー（︙）→「ホーム画面に追加」。iPhone Safari: 共有ボタン →「ホーム画面に追加」。追加後は全画面（standalone）で開きます。</p></div>
+<script>
+const rhythms=[['continuous','連続'],['waveSlow','波ゆっくり'],['waveHard','波はげしく'],['pulse','パルス連打'],['heartbeat','鼓動'],['tease','焦らし'],['random','ランダム'],['build','だんだん強く'],['max','MAX全開']];
+let rhythm='continuous',level=5,sharp=5,speed=1,tap='firm',tapSpeed=1,playing=false,timerId=null,endAt=0,wakeLock=null;
+const $=id=>document.getElementById(id);
+const rg=$('rhythms');rhythms.forEach(([v,n])=>{const b=document.createElement('button');b.textContent=n;b.dataset.v=v;b.onclick=()=>{rhythm=v;update();};rg.appendChild(b);});
+const lg=$('levels');for(let i=1;i<=10;i++){const b=document.createElement('button');b.textContent='Lv'+i;b.onclick=()=>{level=i;$('levelRange').value=i;update();};lg.appendChild(b);}
+function update(){$('rhythmName').textContent=rhythms.find(r=>r[0]===rhythm)[1];$('levelLabel').textContent='Lv'+level;$('sharpVal').textContent=sharp;$('speedVal').textContent=(speed).toFixed(1)+'倍';$('tapSpeedVal').textContent=(tapSpeed).toFixed(1)+'倍';document.querySelectorAll('#rhythms button').forEach(b=>b.classList.toggle('active',b.dataset.v===rhythm));document.querySelectorAll('#levels button').forEach((b,i)=>b.classList.toggle('active',i+1===level));}
+$('levelRange').oninput=e=>{level=+e.target.value;update();};
+$('sharp').oninput=e=>{sharp=+e.target.value;update();};
+$('speed').oninput=e=>{speed=+e.target.value/10;update();};
+$('tap').onchange=e=>{tap=e.target.value;};
+$('tapSpeed').oninput=e=>{tapSpeed=+e.target.value/10;update();};
+function pattern(){const on=Math.round(30+level*18-(sharp*3));const off=Math.max(20,220-level*16+sharp*8);const base=Math.max(20,Math.round(on/speed));const gap=Math.max(15,Math.round(off/speed));
+if(rhythm==='continuous')return[base,gap];if(rhythm==='waveSlow')return[base,gap*4,base,gap*2,base*2,gap*4];if(rhythm==='waveHard')return[base*2,40,base*2,40,base*3,120];if(rhythm==='pulse')return[60,60,60,60,60,200];if(rhythm==='heartbeat')return[90,80,140,500];if(rhythm==='tease')return[50,600,50,900,80,300];if(rhythm==='random')return[40+Math.floor(Math.random()*160),60+Math.floor(Math.random()*300)];if(rhythm==='build')return[base, gap, base+40, gap, base+80, gap*2];return[400,60];}
+function tick(){if(!playing)return;const p=pattern();if(navigator.vibrate)navigator.vibrate(p);$('pulse').classList.add('on');setTimeout(()=>$('pulse').classList.remove('on'),Math.min(200,p[0]||100));const total=p.reduce((a,b)=>a+b,0);timerId=setTimeout(tick,Math.max(120,total));if(endAt){const s=Math.max(0,Math.ceil((endAt-Date.now())/1000));$('remain').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');if(s<=0)stop();}}
+function tapOnce(){if(tap==='none')return;const d=tap==='light'?25:tap==='firm'?60:40;const g=Math.round(90/tapSpeed);if(tap==='double')navigator.vibrate&&navigator.vibrate([d,g,d]);else if(tap==='triple')navigator.vibrate&&navigator.vibrate([d,g,d,g,d]);else navigator.vibrate&&navigator.vibrate(d);}
+async function start(){playing=true;$('status').textContent='再生中: '+$('rhythmName').textContent+' / Lv'+level;tapOnce();const t=+$('timer').value;endAt=t?Date.now()+t*1000:0;if(!('vibrate' in navigator))$('status').textContent+='（この端末・ブラウザは振動非対応のため演出のみ）';if($('wake').checked&&'wakeLock' in navigator){try{wakeLock=await navigator.wakeLock.request('screen');$('wakeNote').textContent='Wake Lock: 有効';}catch(e){$('wakeNote').textContent='Wake Lock: 取得できませんでした';}}tick();}
+function stop(){playing=false;clearTimeout(timerId);if(navigator.vibrate)navigator.vibrate(0);$('status').textContent='停止中';$('remain').textContent='--:--';if(wakeLock){wakeLock.release();wakeLock=null;}}
+$('startBtn').onclick=start;$('stopBtn').onclick=stop;update();
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}
+</script>
+</body>
+</html>
